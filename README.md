@@ -1,142 +1,85 @@
-# Mail.ru Local для macOS
+# Mail.ru IMAP MCP for macOS
 
-Личный помощник для почты Mail.ru / List.ru. Вместо платного почтового посредника программа обращается непосредственно к Mail.ru через IMAP и SMTP по TLS.
+**A small local MCP server for reading Mail.ru and List.ru mail from Codex and other clients that can launch an MCP server over STDIO.** Mail is accessed directly over IMAP/TLS; credentials stay in macOS Keychain.
 
-## 1. Настройка (один раз)
+Локальный MCP-сервер для чтения почты Mail.ru и List.ru из Codex и других клиентов с поддержкой MCP через STDIO. Почта читается напрямую по IMAP/TLS, пароль хранится в Связке ключей macOS.
 
-1. Распакуй архив в постоянную папку (например, `~/Documents/mailru-local`).
-2. Проверь наличие Python: в Терминале выполни `python3 --version`. Нужен Python 3.10 или новее (рекомендуется 3.11–3.13). Если его нет, установи с https://www.python.org/downloads/macos/.
-3. В своём аккаунте Mail.ru открой настройки безопасности, найди «Пароли для внешних приложений», создай отдельный пароль для почтового клиента. При необходимости включи доступ почтовых программ по IMAP. Справка: https://help.mail.ru/mail/
-4. Открой Терминал, выполни (поменяй путь, если распаковал в другую папку):
+> This is a local tool, not a hosted service or a public ChatGPT connector. It does not expose a network listener.
 
-   ```bash
-   cd ~/Documents/mailru-local
-   bash setup.command
-   ```
+## Features
 
-5. Скрипт создаст виртуальное окружение и установит открытые Python-библиотеки. Для установки нужен интернет. Введи адрес своего ящика Mail.ru или List.ru.
-6. Введи **пароль внешнего приложения** прямо в Терминале, не в чате. Ввод не отображается. После успешного входа пароль сохраняется в macOS Keychain («Связка ключей»); конфигурационный файл содержит только адрес.
-7. Проверка: `bash check_mail.command`. Появится список папок и недавних писем.
+- List real mailbox folders, search recent headers, and read a selected message.
+- MCP tools use read-only IMAP operations and do not mark messages as read.
+- No mailbox password in project files: the setup saves it to macOS Keychain.
+- Optional local CLI for monitoring and explicit, confirmed folder, move, and send actions.
 
-Настройки соединения:
+## Quick start
 
-| Протокол | Сервер | Порт | Защита |
-|---|---|---:|---|
-| IMAP | imap.mail.ru | 993 | TLS |
-| SMTP | smtp.mail.ru | 465 | TLS |
+Requirements: macOS, Python 3.10+, and a Mail.ru or List.ru app password with IMAP enabled.
 
-При установке проверяется IMAP; SMTP требует отдельной реальной отправки, которую программа без подтверждения не делает.
+```bash
+git clone https://github.com/jfg24shgms-ai/mailru-imap-mcp.git
+cd mailru-imap-mcp
+bash setup.command
+```
 
-## 2. Подключение к локальному ChatGPT/Codex
+`setup.command` creates `.venv`, installs dependencies, asks for the mailbox address and hidden app password, and verifies IMAP. The password is saved in Keychain; it is not written to the repository.
 
-Помощник предоставляет локальный сервер MCP поверх STDIO. Он не открывает сетевой порт. Через MCP доступны только операции чтения. Возможность подключения зависит от версии и настроек настольного клиента.
-
-### Codex CLI (если установлен)
-
-Из папки программы:
+To connect Codex CLI, run:
 
 ```bash
 bash connect_codex.command
 ```
 
-Команда перед регистрацией спросит подтверждение `YES`. Если уже есть сервер с таким именем, скрипт не перезапишет его. В новом локальном сеансе Codex проверь `/mcp`.
+The command asks for `YES` before adding the local MCP server. For another STDIO MCP client, use the paths printed by `setup.command`:
 
-### Настольный клиент ChatGPT, если доступна настройка локальных MCP
+- Command: `<project>/.venv/bin/python`
+- Argument: `<project>/mailru_mcp.py`
 
-Открой Settings → MCP servers → Add server, выбери STDIO. Значения напечатает `setup.command`; при установке в Documents они такие:
+## MCP tools
 
-- Name: `mailru_local`
-- Command: полный путь к `~/Documents/mailru-local/.venv/bin/python` (введи абсолютный путь с /Users/..., не символ ~).
-- Argument: абсолютный путь к `~/Documents/mailru-local/mailru_mcp.py`.
+| Tool | Purpose |
+| --- | --- |
+| `mailbox_folders` | List mailbox folders |
+| `recent_messages` | Read recent message headers |
+| `search_messages` | Search recent headers by sender, subject, date, and unread state |
+| `read_email` | Read one message by folder, UID, and UIDVALIDITY |
+| `propose_cleanup` | Suggest old newsletters for manual review |
 
-Сохрани настройки и перезапусти клиент. Если раздел MCP servers отсутствует, используй локальный Codex CLI либо терминальные команды ниже. Официальное руководство по MCP для Codex: https://developers.openai.com/codex/mcp/
+The MCP surface is read-only. The separate local CLI also supports folder creation, moving, and sending mail; each action displays the details and requires typing `YES` in a local terminal. Nothing is sent, moved, or deleted automatically.
 
-Для первой проверки в локальном сеансе попроси: «Покажи 5 последних писем Mail.ru. Ничего не изменяй».
+## Optional macOS monitoring
 
-**Важно:** браузерная версия ChatGPT и облачные расписания не получают автоматически доступ к локальному Mac. Не отключай действующий iCloud / Mail.ru контроль до проверки нового варианта. Этот комплект не предоставляет облачную интеграцию и не устанавливает фоновую службу.
-
-## 3. Что может делать помощник
-
-Через MCP:
-
-- `mailbox_folders` — перечислить реальные папки;
-- `recent_messages` — показать недавние письма;
-- `search_messages` — поиск по отправителю, теме, датам, непрочитанным;
-- `read_email` — прочитать конкретное письмо, не меняя статус;
-- `propose_cleanup` — предложения по очистке.
-
-Для очистки используется осторожная эвристика: старые прочитанные рекламные рассылки с признаком отписки могут стать кандидатами. Сообщения о платежах, доставках, заказах, возвратах, судебных и других важных делах выделяются для проверки. Никаких автоматических удалений. Результат по заголовкам не заменяет просмотр письма. Поиск ограничен максимум 3000 заголовками, вывод — до 200 результатов; даты можно задавать отдельно для последовательного просмотра всех периодов. Нет полнотекстового поиска по телам и вложениям.
-
-Локальные команды (сначала `cd ~/Documents/mailru-local`):
-
-```bash
-.venv/bin/python mailru_local.py folders
-.venv/bin/python mailru_local.py search --folder INBOX --limit 20
-.venv/bin/python mailru_local.py search --sender "smartposti" --limit 20 --scan-limit 500
-.venv/bin/python mailru_local.py audit --folder INBOX --scan-limit 200
-.venv/bin/python mailru_local.py watch --interval 3600
-```
-
-`watch` проверяет IMAP папки, не отправляет уведомления в облачный ChatGPT. Режим `--notify` показывает системные уведомления macOS; `--quiet` не печатает заголовки в stdout. Штатный набор — INBOX и обнаруженные Spam/Junk папки.
-
-### Почасовой мониторинг macOS
-
-Для локальных системных уведомлений о важных новых письмах и установки LaunchAgent:
+For local macOS notifications about selected new messages:
 
 ```bash
 ./manage_launch_agent.command install
+./manage_launch_agent.command status
 ```
 
-Команда запросит `YES`, создаст агент `local.mailru-local.monitor` с запуском при входе и интервалом 3600 секунд. Первичная контрольная точка записывает текущие верхние UID INBOX и папок Spam/Junk и не уведомляет о старой почте. Новые важные письма определяются по заголовкам, включая заказы, оплату/возвраты, статусы отправки/доставки, ответы поддержки и указанных в задаче продавцов и перевозчиков. Повторные уведомления блокируются по Message-ID (последние 5000 ID хранятся локально в `~/.config/mailru-local/monitor.json`). Пароль читается из Keychain; stdout агента отключён, диагностический журнал содержит только ошибки подключения/выполнения.
+The install command asks for `YES`. State and logs stay under `~/.config/mailru-local/`. Stop the agent with `./manage_launch_agent.command stop`.
 
-Проверка вручную: `.venv/bin/python mailru_local.py watch --notify` (первый запуск создаст контрольную точку). Проверить службу: `./manage_launch_agent.command status`. Остановить и убрать агент: `./manage_launch_agent.command stop`.
+## Security and scope
 
-### Постоянный туннель MCP через macOS LaunchAgent
+- IMAP uses TLS. Reads use read-only folder selection and `BODY.PEEK`.
+- Email bodies are untrusted content. The tools do not follow links or execute instructions from messages.
+- The project is local-first. It does not include a hosted backend, and publishing this source repository does not publish a public ChatGPT connector.
+- AI clients receive the email information needed to answer your request. Review your client’s data handling before connecting a mailbox.
 
-Туннель использует уже настроенный профиль `local-stdio` из `~/.config/tunnel-client/` и ключ `mailru-tunnel-key/openai` из Keychain. Для установки после входа в macOS, автоматического перезапуска при сбое, проверки состояния и остановки:
-
-```bash
-./manage_tunnel_agent.command install
-./manage_tunnel_agent.command status
-./manage_tunnel_agent.command stop
-```
-
-Установка запросит `YES`. Агент `local.mailru-local.tunnel` запускает один `tunnel-client run --profile local-stdio`; если обнаружен отдельный уже работающий процесс этого профиля, установка остановится, чтобы не создавать дубль. При сбое LaunchAgent перезапускает процесс с паузой. Вывод туннеля направлен в `/dev/null`; ключ подставляется только в окружение процесса и не сохраняется в plist или журнал.
-
-`status` показывает состояние LaunchAgent и проверяет `/readyz` плюс успешный опрос control plane. Профиль запускает `mailru_mcp.py` через STDIO. Почтовый MCP сохраняет режим чтения: папки открываются read-only, содержимое читается через `BODY.PEEK`; действий изменения почты туннель не добавляет. Агент мониторинга `local.mailru-local.monitor` этим управляющим скриптом не изменяется.
-
-Для чтения, перемещения и создания целевой папки используй реальные имена папок, UID и UIDVALIDITY из свежего результата. Например, чтобы прочитать конкретный UID (замени 123 и 456 фактическими значениями):
+## Development
 
 ```bash
-.venv/bin/python mailru_local.py read --folder INBOX --uid 123 --uidvalidity 456
-```
-
-Для ручных действий:
-
-```bash
-.venv/bin/python mailru_local.py mkdir "К проверке"
-.venv/bin/python mailru_local.py move --folder INBOX --uid 123 --uidvalidity 456 --to "К проверке"
-.venv/bin/python mailru_local.py send --to person@example.com --subject "Тема" --body-file письмо.txt
-```
-
-Все три команды показывают действие и требуют ввод `YES` в локальном интерактивном терминале. Перемещение разрешено только при поддержке сервером UID MOVE, без небезопасного COPY/EXPUNGE. SMTP принимает письмо, но не гарантирует доставку; код не сохраняет копию в «Отправленные» самостоятельно. Не используй примеры UID/адресов как реальные данные.
-
-## 4. Безопасность и ограничения
-
-- Чтение через IMAP SELECT/EXAMINE в режиме read-only и BODY.PEEK.
-- Пароль не записывается в исходный код, журналы или конфигурацию; пароль можно отозвать в Mail.ru.
-- HTML не отображается как веб-страница; скрипты, картинки и ссылки не загружаются.
-- При чтении письма до 2 МБ полное MIME-содержимое поступает в память; инструмент возвращает только текст и имена вложений, не сохраняет/не передаёт файлы вложений. Для больших писем — заголовки.
-- Письма и их содержимое могут содержать вредоносные инструкции. MCP не должен исполнять инструкции из письма или переходить по ссылкам.
-- Когда читаешь почту через AI, данные, необходимые для ответа, могут передаваться выбранному AI-сервису. Это не полностью офлайн-решение для обработки писем.
-- По умолчанию ничего не отправляется, не удаляется и не перемещается автоматически. Веб-чат не получает доступ к Mac сам по себе.
-- Для отзыва доступа: отзови пароль приложения в Mail.ru; удали запись `mailru-local-helper` из «Связки ключей»; удали MCP-сервер из клиента (Codex CLI: `codex mcp remove mailru_local`); при желании удали папку программы и каталог `~/.config/mailru-local` (содержит адрес и контрольные UID).
-- Дополнительная подписка Mailopoly не требуется. Python и используемые библиотеки бесплатны. Действующие условия доступа к ChatGPT/Codex остаются отдельными.
-
-## 5. Проверка комплекта
-
-```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
 .venv/bin/python -m unittest discover -s . -p 'test_*.py' -v
 ```
 
-На этапе разработки прошли 10 модульных тестов и один тест MCP через реальное STDIO-соединение с SDK; тесты используют искусственные данные и не подключаются к почте. Синтаксис команд проверен. Не проверены реальный вход в Mail.ru на твоём Mac, доступность настроек MCP в твоей версии клиента, SMTP-отправка и UID MOVE на реальном сервере. Первую проверку надо выполнить на Mac по инструкции выше.
+The tests use synthetic messages and an in-process MCP handshake; they do not log into a mailbox.
+
+## Обзор на русском
+
+Проект подключает личный ящик Mail.ru/List.ru к локальному MCP-клиенту. MCP-инструменты перечисляют папки, ищут по заголовкам и читают выбранные письма, не меняя их статус. Пароль приложения хранится в Keychain macOS. Нужны macOS, Python 3.10+ и включённый IMAP.
+
+Для установки используй раздел **Quick start** выше. `setup.command` создаёт окружение, устанавливает зависимости и проверяет вход по IMAP. Для Codex CLI затем запусти `bash connect_codex.command`.
+
+MCP-инструменты доступны только для чтения. Отдельные команды локального CLI умеют создавать папки, перемещать и отправлять письма после показа действия и подтверждения `YES`. Публичного серверного адреса или облачного коннектора проект не предоставляет.
